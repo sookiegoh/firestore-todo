@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /todos/{todoId} {
+      // 읽기: 로그인했고, 내 할 일(ownerId가 내 uid)일 때만
+      allow read: if request.auth != null
+                  && resource.data.ownerId == request.auth.uid;
+
+      // 만들기: 주인은 반드시 나, 글자 수 1~100, 처음엔 done=false, 시간은 서버 시간
+      allow create: if request.auth != null
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() >= 1
+                    && request.resource.data.text.size() <= 100
+                    && request.resource.data.done == false
+                    && request.resource.data.createdAt == request.time;
+
+      // 수정: 내 할 일의 done 값만 바꿀 수 있음 (글 내용·주인 변경 금지)
+      allow update: if request.auth != null
+                    && resource.data.ownerId == request.auth.uid
+                    && request.resource.data.ownerId == resource.data.ownerId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done'])
+                    && request.resource.data.done is bool;
+
+      // 삭제: 내 할 일만
+      allow delete: if request.auth != null
+                    && resource.data.ownerId == request.auth.uid;
+    }
+
+    // 그 밖의 모든 경로는 기본적으로 막혀 있습니다 (Firestore 기본 동작)
+  }
+}
